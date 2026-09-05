@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InCustom Uzbekistan Live Tariff API</title>
+    <script src="https://telegram.org"></script>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        :root { --primary-green: #00b050; --dark-green: #007a37; --bg-light: #f5f6f8; --text-dark: #333333; --border-color: #e0e0e0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background-color: var(--bg-light); color: var(--text-dark); margin:0; padding:0; display:flex; justify-content:center; }
+        .app-container { width: 100%; max-width: 480px; background: #ffffff; min-height: 100vh; box-shadow: 0 0 10px rgba(0,0,0,0.05); }
+        .header { background-color: var(--primary-green); color: white; padding: 15px; }
+        .header h1 { margin: 0; font-size: 20px; font-weight: bold; }
+        .header p { margin: 5px 0 0 0; font-size: 12px; opacity: 0.9; }
+        .form-container { padding: 20px; }
+        .form-title { font-size: 16px; font-weight: bold; color: var(--dark-green); margin-bottom: 15px; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+        .input-row { display: flex; gap: 8px; }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 15px; box-sizing: border-box; background-color: #fafafa; outline: none; }
+        .input-group select.currency-select { width: 110px; background-color: #eee; font-weight: bold; cursor: pointer; }
+        .ai-status { font-size: 12px; color: #0056b3; margin-top: 5px; display: none; font-weight: 500; }
+        .submit-btn { width: 100%; background-color: var(--primary-green); color: white; border: none; padding: 15px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .submit-btn:disabled { background-color: #cccccc; }
+        .result-box { margin-top: 20px; padding: 15px; background-color: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 8px; display: none; }
+        .pdf-btn { width: 100%; background-color: #007bff; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h1>📊 InCustom-Helper <span style="background:var(--dark-green); font-size:10px; padding:2px 4px; border-radius:3px;">GTK-Live</span></h1>
+        <p>Официальные ставки ГТК РУз • Курсы ЦБ РУз • Нейросеть</p>
+    </div>
+
+    <div class="form-container">
+        <div class="form-title">Круглосуточный таможенный расчет (Импорт)</div>
+
+        <!-- Добавленная графа: Код ТН ВЭД -->
+        <div class="input-group">
+            <label>Код ТН ВЭД</label>
+            <input type="text" id="tnvedCode" placeholder="Например: 8517130000" autocomplete="off">
+        </div>
+
+        <div class="input-group">
+            <label>Описание товара (комментарий для ИИ)</label>
+            <input type="text" id="goodsDescription" placeholder="Введите: подушка ортопедическая, мебель..." autocomplete="off">
+            <div id="aiStatus" class="ai-status">🤖 Связываемся со шлюзом Государственного таможенного комитета...</div>
+        </div>
+
+        <div class="input-group">
+            <label>Стоимость по инвойсу</label>
+            <div class="input-row">
+                <input type="number" id="invoicePrice" placeholder="Введите сумму" min="0">
+                <select id="invoiceCurrency" class="currency-select">
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="RUB">RUB (₽)</option>
+                    <option value="CNY">CNY (¥)</option>
+                    <option value="UZS">UZS (сум)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Базис поставки (Incoterms)</label>
+            <select id="incoterms">
+                <option value="CIF">CIF — Стоимость, фрахт и страховка включены</option>
+                <option value="FOB">FOB — Требуется добавить расходы на доставку</option>
+            </select>
+        </div>
+
+        <div class="input-group" id="deliveryGroup" style="display:none;">
+            <label>Расходы на доставку до границы Узб</label>
+            <div class="input-row">
+                <input type="number" id="deliveryPrice" value="0" min="0">
+                <select id="deliveryCurrency" class="currency-select">
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="RUB">RUB (₽)</option>
+                    <option value="CNY">CNY (¥)</option>
+                    <option value="UZS">UZS (сум)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Переименованная кнопка -->
+        <button class="submit-btn" id="calcBtn" onclick="processCalculations()">Рассчитать</button>
+
+        <div class="result-box" id="resultBox">
+            <div id="pdf-target" style="background:#ffffff; color:#333; padding:15px; border-radius:4px;">
+                <h3 style="color: #007a37; margin-top:0; border-bottom: 2px solid #00b050; padding-bottom: 5px;">Официальный таможенный расчет</h3>
+                <div id="resultContent" style="font-size: 14px; line-height: 1.6;"></div>
+            </div>
+            <button class="pdf-btn" onclick="downloadPDF()">📥 Скачать отчет в PDF</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const CURRENT_BRV_UZS = 440000; 
+    
+    // СЮДА ВСТАВЬТЕ АДРЕС ВАШЕГО ОБЛАЧНОГО СЕРВЕРА С HUGGING FACE
+    const CLOUD_SERVER_URL = "https://onrender.com";
+
+    document.getElementById('incoterms').addEventListener('change', function() {
+        document.getElementById('deliveryGroup').style.display = (this.value === 'CIF') ? 'none' : 'block';
+    });
+
+    async function processCalculations() {
+        const tnved = document.getElementById('tnvedCode').value.trim();
+        const description = document.getElementById('goodsDescription').value.trim();
+        const invoice = parseFloat(document.getElementById('invoicePrice').value);
+        const invCurrency = document.getElementById('invoiceCurrency').value;
+        let delivery = parseFloat(document.getElementById('deliveryPrice').value) || 0;
+        const delCurrency = document.getElementById('deliveryCurrency').value;
+        const incoterms = document.getElementById('incoterms').value;
+
+        if (isNaN(invoice) || invoice <= 0) return alert('Заполните цену по инвойсу.');
+        if (!tnved && !description) return alert('Заполните либо Код ТН ВЭД, либо Описание товара.');
+        if (CLOUD_SERVER_URL.includes("ССЫЛКА_НА_ВАШ")) return alert('Укажите ссылку на облачный сервер в строке 112.');
+
+        const calcBtn = document.getElementById('calcBtn');
+        const aiStatus = document.getElementById('aiStatus');
+        calcBtn.disabled = true; aiStatus.style.display = 'block';
+
+        // Отправляем запрос. Если код введен вручную, бэкенд обработает его приоритетно
+        const queryParam = tnved ? `code=${encodeURIComponent(tnved)}` : `description=${encodeURIComponent(description)}`;
+
+        try {
+            const response = await fetch(`${CLOUD_SERVER_URL}/api/calculate?${queryParam}`);
+            if (!response.ok) throw new Error();
+            const serverResult = await response.json();
+            const rates = serverResult.rates;
+
+            const invoiceInUzs = invoice * rates[invCurrency];
+            const deliveryInUzs = (incoterms === 'CIF') ? 0 : (delivery * rates[delCurrency]);
+            const customsValueUzs = invoiceInUzs + deliveryInUzs;
+
+            const feeUzs = CURRENT_BRV_UZS * 1; 
+            const dutyUzs = customsValueUzs * (serverResult.duty_percent / 100);
+            const exciseUzs = customsValueUzs * (serverResult.excise_percent / 100);
+            const vatUzs = (customsValueUzs + dutyUzs + exciseUzs) * 0.12; 
+            const totalUzs = feeUzs + dutyUzs + exciseUzs + vatUzs;
+
+            document.getElementById('resultContent').innerHTML = `
+                <div><strong>Код ТН ВЭД (ГТК):</strong> ${serverResult.code}</div>
+                <div><strong>Позиция:</strong> ${serverResult.official_name}</div>
+                <div><strong>Стоимость:</strong> ${invoice.toLocaleString()} ${invCurrency} (~ ${invoiceInUzs.toLocaleString()} сум)</div>
+                <hr style="border:0; border-top:1px solid #ccc; margin:10px 0;">
+                <div>Сбор (1 БРВ): ${feeUzs.toLocaleString()} сум</div>
+                <div>Пошлина (${serverResult.duty_percent}%): ${dutyUzs.toLocaleString()} сум</div>
+                <div>Акциз (${serverResult.excise_percent}%): ${exciseUzs.toLocaleString()} сум</div>
+                <div>НДС (12%): ${vatUzs.toLocaleString()} сум</div>
+                <hr style="border:0; border-top: 2px solid var(--dark-green); margin:10px 0;">
+                <div style="font-size:16px; color:var(--dark-green);"><strong>ИТОГО К УПЛАТЕ: ${totalUzs.toLocaleString()} сум</strong></div>
+            `;
+            document.getElementById('resultBox').style.display = 'block';
+        } catch (error) {
+            alert('Ошибка вычислений. Проверьте статус бэкенда на Hugging Face.');
+        } finally { calcBtn.disabled = false; aiStatus.style.display = 'none'; }
+    }
+
+    function downloadPDF() {
+        html2pdf().set({ margin: 15, filename: `GTK_Report.pdf`, html2canvas: { scale: 2 } })
+                  .from(document.getElementById('pdf-target')).save();
+    }
+</script>
