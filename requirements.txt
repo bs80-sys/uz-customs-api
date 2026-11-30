@@ -1,3 +1,4 @@
-fastapi
-uvicorn
+pyTelegramBotAPI
+beautifulsoup4
 requests
+flask
