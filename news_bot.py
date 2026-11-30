@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from flask import Flask
 
 # === НАСТРОЙКИ ВТОРОГО БОТА (НОВОСТИ И ЗАКОНОДАТЕЛЬСТВО) ===
-BOT_TOKEN = "9253007211:AAFa5kxWAC6S9bQeSR2vSZD2GfccyROnfTM"
+BOT_TOKEN = "9253007211:AAFa5kxWAC6S9bQeSR2vSZD2GfccyROnFtM"
 ADMIN_CHAT_IDS = [197787561]
 
 KEYWORDS = [
